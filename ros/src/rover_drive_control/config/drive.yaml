@@ -1,0 +1,23 @@
+# rover_drive_control/drive_controller parameters. Geometry comes from rover.urdf (wheel contact points in
+# base_link); limits are placeholders until the real motor and gearbox numbers are known.
+drive_controller:
+  ros__parameters:
+    wheel_x: [0.4388, 0.4388, -0.4388, -0.4388]   # FL, FR, BL, BR (m)
+    wheel_y: [0.3638, -0.3638, 0.3638, -0.3638]
+    wheel_radius: 0.1465
+    max_steer_deg: 90.0
+    max_wheel_speed: 10.0          # rad/s at the wheel
+    max_linear_speed: 1.2          # m/s
+    max_lateral_speed: 0.8         # m/s, 4WS only
+    max_angular_speed: 1.5         # rad/s
+    linear_accel: 1.5              # m/s^2
+    angular_accel: 3.0             # rad/s^2
+    steer_align_threshold_deg: 10.0
+    steer_align_min_scale: 0.35
+    cmd_timeout: 0.5
+    stop_hold: 0.5
+    rate_hz: 50.0
+    steering_mode: skid            # skid | 4ws
+    odom_frame: odom
+    base_frame: base_link
+    publish_tf: false              # true: also odom -> base_link on /tf (turn the sim's tf.publish_odom off)

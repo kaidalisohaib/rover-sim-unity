@@ -1,0 +1,9 @@
+networkx==3.7
+numpy==2.5.5
+pillow==13.0.0
+pygltflib==1.16.5
+pymeshlab==2025.7.post1
+pyproj==3.8.0
+rasterio==1.5.2
+scipy==1.18.1
+trimesh==5.2.2

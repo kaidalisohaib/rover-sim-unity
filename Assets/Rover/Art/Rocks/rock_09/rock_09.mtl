@@ -1,0 +1,8 @@
+newmtl rock_09
+Kd 1 1 1
+Ka 0 0 0
+Ks 0 0 0
+illum 1
+map_Kd rock_09_albedo.jpg
+norm rock_09_normal.jpg
+map_Bump rock_09_normal.jpg

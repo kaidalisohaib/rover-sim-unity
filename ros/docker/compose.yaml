@@ -1,0 +1,79 @@
+# Rover sim, ROS side. Do not run this file alone: use `ros/sim up`, which adds
+#   compose.linux.yaml    (Linux: host networking)          or
+#   compose.desktop.yaml  (macOS / Windows Docker Desktop: published ports)
+# By hand:  docker compose -f compose.yaml -f compose.linux.yaml up -d
+name: rover-sim
+
+x-ros-env: &ros-env
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+  # 1 = DDS stays on this machine (loopback). Set 0 in ros/.env to talk to other machines.
+  ROS_LOCALHOST_ONLY: ${ROS_LOCALHOST_ONLY:-1}
+  RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+
+x-ws-volumes: &ws-volumes
+  - type: bind
+    source: ${ROVER_SIM_UNITY_DIR:?Set ROVER_SIM_UNITY_DIR to the rover-sim-unity checkout}/ros/src
+    target: /ws/src
+  - ws_build:/ws/build
+  - ws_install:/ws/install
+  - ws_log:/ws/log
+
+services:
+  ros:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${SIM_IMAGE:-rover-sim-ros:humble}
+    container_name: rover-sim-ros
+    environment:
+      <<: *ros-env
+      SIM_LAUNCH_ARGS: ${SIM_LAUNCH_ARGS:-}
+    volumes: *ws-volumes
+    command: ["sim-run-bringup"]
+    stop_signal: SIGINT        # ros2 launch shuts its nodes down cleanly on SIGINT
+    stop_grace_period: 10s
+    init: true
+    stdin_open: true
+    tty: true
+
+  mqtt:
+    image: eclipse-mosquitto:2.0.18
+    container_name: rover-sim-mqtt
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  # Team's unmodified CIRC 2026 drive script against fake_esc. Start with:
+  #   ROVER_2025_DIR=/path/to/rover-2025 ros/sim up --team-drive
+  team-drive:
+    profiles: ["team-drive"]
+    image: ${SIM_IMAGE:-rover-sim-ros:humble}
+    container_name: rover-sim-team-drive
+    depends_on: [ros, mqtt]
+    environment:
+      <<: *ros-env
+      FAKE_ESC_PORT: /tmp/ttyFAKECAN
+    volumes:
+      - type: bind
+        source: ${ROVER_SIM_UNITY_DIR:?Set ROVER_SIM_UNITY_DIR to the rover-sim-unity checkout}/ros/src
+        target: /ws/src
+      - ws_build:/ws/build
+      - ws_install:/ws/install
+      # Only the Python drive scripts and utils/ are mounted (read-only). Never the UI / npm.
+      - type: bind
+        source: ${ROVER_2025_DIR:-./ROVER_2025_DIR-is-not-set}/drive/scripts
+        target: /opt/rover-2025/drive/scripts
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ROVER_2025_DIR:-./ROVER_2025_DIR-is-not-set}/utils
+        target: /opt/rover-2025/utils
+        read_only: true
+        bind: {create_host_path: false}
+    command: ["sim-run-team-drive"]
+    stop_signal: SIGINT
+    init: true
+
+volumes:
+  ws_build:
+  ws_install:
+  ws_log:

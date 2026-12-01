@@ -1,0 +1,8 @@
+# local settings (see .env.example)
+.env
+# colcon output if someone builds outside Docker
+build/
+install/
+log/
+__pycache__/
+*.egg-info/

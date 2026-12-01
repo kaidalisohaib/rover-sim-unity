@@ -1,0 +1,55 @@
+{
+  "site": "rosedale",
+  "center_lat": 51.4226,
+  "center_lon": -112.6408,
+  "center_datum": "WGS 84 / ITRF2020 at epoch 2027.6 (GNSS frame)",
+  "projection": "+proj=aeqd +lat_0=51.4226 +lon_0=-112.6408 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+  "axes": "+x east, +y true north at the centre (local tangent plane, metres)",
+  "size_m": 2048.0,
+  "resolution_m": 1.0,
+  "samples": 2049,
+  "row_order": "south_to_north",
+  "row_order_note": "height.r16 is row-major uint16 LE; row 0 is the SOUTH edge (y=-1024 m), col 0 the WEST edge (x=-1024 m); sample (r,c) is at x=c-1024, y=r-1024 m. This matches Unity TerrainData.SetHeights(heights[z,x]). PNG maps are stored north-up (image top = north), so Texture2D.LoadImage gives v=0 at the south edge.",
+  "height_encoding": "h = min_h_m + value/65535 * (max_h_m - min_h_m)",
+  "min_h_m": 675.031,
+  "max_h_m": 798.944,
+  "height_datum": "CGVD2013 orthometric (HRDEM)",
+  "center_h_m": 686.188,
+  "geoid_model": "CGG2013 (PROJ grid ca_nrc_CGG2013n83.tif), NAD83(CSRS) ellipsoid",
+  "geoid_sep_m": -18.477,
+  "geoid_sep_cgg2013a_m": -18.477,
+  "nad83_to_itrf2020_dh_m": -0.416,
+  "geoid_sep_wgs84_m": -18.894,
+  "ellipsoidal_note": "NavSatFix altitude (WGS 84 ellipsoidal) = orthometric terrain height + geoid_sep_wgs84_m",
+  "datum_shift_center_m": {
+    "east": 1.532,
+    "north": -0.472,
+    "note": "NAD83(CSRS)v8 coordinates minus ITRF2020@2027.6 coordinates of the same point; applied when sampling"
+  },
+  "datum_residual_m": 0.05,
+  "files": {
+    "height.r16": "2049x2049 uint16 LE, 1 m",
+    "height_513.r16": "513x513 uint16 LE, 4 m spacing (gaussian sigma 1.5 m then every 4th sample), same min/max as height.r16",
+    "slope.png": "8-bit, slope_deg = value * 90/255",
+    "canopy.png": "8-bit, DSM - DTM (vegetation/object height) = value * 0.05 m, clipped at 12.75 m",
+    "curvature.png": "8-bit, convexity = -Laplacian(DTM smoothed sigma 2 m) = (value-128)/635 per m; >128 ridge/convex, <128 channel/concave",
+    "preview.png": "1025x1025 hillshade (az 315, alt 45), north up"
+  },
+  "nodata_fraction": 0.0,
+  "nodata_fraction_dsm": 0.0,
+  "source": {
+    "dtm": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/AB-Drumheller-1m-dtm.tif",
+    "dsm": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/AB-Drumheller-1m-dsm.tif",
+    "project": "NRCan HRDEM lidar AB-Drumheller-1m (acquired 2018-05-26)",
+    "source_crs": "EPSG:3979 NAD83(CSRS) / Canada Atlas Lambert + CGVD2013",
+    "stac": "https://datacube.services.geo.ca/stac/api/collections/hrdem-lidar/items/AB-Drumheller-1m"
+  },
+  "licence": "Open Government Licence - Canada (OGL-Canada-2.0), https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Contains information licensed under the Open Government Licence - Canada",
+  "validation": {
+    "expected_center_h_m_report": null,
+    "nearest_pixel_at_pin_no_shift_m": 686.213,
+    "tile_center_sample_m": 686.188
+  },
+  "generator": "tools/make_terrain.py"
+}

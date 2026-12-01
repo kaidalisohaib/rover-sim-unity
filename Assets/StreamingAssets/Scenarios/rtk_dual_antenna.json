@@ -1,0 +1,14 @@
+{
+  "name": "rtk_dual_antenna",
+  "description": "Same compound course with the hoped-for sponsorship hardware: RTK fixed via a base station and a dual-antenna heading (1 m baseline).",
+  "world": { "type": "terrain", "site": "compound", "lod": "full", "crop_m": 512, "surface": "dry_clay" },
+  "environment": { "preset": "golden_hour" },
+  "gnss": { "mode": "rtk_fixed", "heading": "dual_antenna", "dual_antenna_baseline_m": 1.0, "base_station_linked": true, "rate_hz": 10, "sky_mask": true, "publish_legacy": true },
+  "rover": { "spawn": { "e": 0, "n": 0, "bearing_deg": 35 } },
+  "objects": [
+    { "type": "waypoint", "name": "wp_a", "e": -22, "n": 15, "radius_m": 3 },
+    { "type": "waypoint", "name": "wp_b", "e": 35, "n": -18, "radius_m": 3 },
+    { "type": "aruco_tower", "name": "tower3", "id": 3, "e": 28, "n": 31, "facing_deg": 220, "marker_size_m": 0.2 }
+  ],
+  "scatter": { "rocks_per_ha": 350, "boulders_per_ha": 8, "shrubs_per_ha": 220, "area_m": 200, "seed": 7 }
+}

@@ -1,0 +1,801 @@
+<?xml version="1.0"?>
+<!--
+  McGill Robotics rover, sim description (CIRC 2027 sim).
+
+  Source of truth for frames and sensor mounts used by the Unity sim and the ROS side.
+  Regenerate the plain URDF after editing this file:
+      ros/sim urdf          (or: xacro rover.urdf.xacro > rover.urdf)
+
+  Public simulation description. Visuals and collisions use approximate primitive proxies; no rover CAD meshes
+  are included. Link poses, masses, inertias, and sensor mounts are simulation estimates and must be measured
+  before using the model for hardware calibration.
+
+  Frames follow REP-103 (x forward, y left, z up). base_link is the rover body reference frame.
+
+  Positive wheel joint velocity (axis +y) = rolling forward for all four wheels.
+
+  ALL SENSOR AND ARM MOUNT POSES ARE PLACEHOLDERS until mech measures them.
+-->
+<robot name="mcgill_rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Approximate proxy wheel size. Adjust after measuring the hardware. -->
+  <xacro:property name="wheel_radius" value="0.135"/>
+  <xacro:property name="wheel_width" value="0.120"/>
+
+  <!-- ===================== placeholder mounts (edit here) ===================== -->
+  <!-- Central black 80/20 mast aft of handles (x=-0.14) with high forward boom holding D455 generously clear above stowed arm -->
+  <xacro:property name="mast_x" value="-0.14"/>
+  <xacro:property name="cam_x" value="0.24"/>
+  <xacro:property name="cam_y" value="0.0"/>
+  <xacro:property name="cam_z" value="0.655"/>
+  <xacro:property name="cam_pitch" value="${15.0 * pi / 180.0}"/>
+  <!-- GNSS primary/aux antennas on top horizontal T-bar of the central mast (0.44 m baseline) -->
+  <xacro:property name="gps_x" value="-0.34"/>
+  <xacro:property name="gps_z" value="0.765"/>
+  <xacro:property name="gps_baseline" value="0.44"/>
+  <!-- Arm base plate, front-centre riser on the lower front deck -->
+  <xacro:property name="arm_x" value="0.37"/>
+  <xacro:property name="arm_y" value="0.0"/>
+  <xacro:property name="arm_z" value="-0.030"/>
+
+  <!-- ===================== materials ===================== -->
+  <material name="chassis_grey"><color rgba="0.54 0.56 0.60 1"/></material>
+  <material name="lid_dark"><color rgba="0.22 0.23 0.25 1"/></material>
+  <material name="alu"><color rgba="0.78 0.80 0.83 1"/></material>
+  <material name="mast_black"><color rgba="0.14 0.15 0.16 1"/></material>
+  <material name="rocker_carbon"><color rgba="0.28 0.29 0.31 1"/></material>
+  <material name="tire_black"><color rgba="0.34 0.33 0.31 1"/></material>
+  <material name="arm_red"><color rgba="0.78 0.14 0.12 1"/></material>
+  <material name="sensor_black"><color rgba="0.10 0.10 0.11 1"/></material>
+  <material name="gps_white"><color rgba="0.93 0.93 0.91 1"/></material>
+  <material name="latch_blue"><color rgba="0.14 0.36 0.72 1"/></material>
+
+  <!-- ===================== macros ===================== -->
+  <xacro:macro name="inertial" params="m x y z ixx ixy ixz iyy iyz izz">
+    <inertial>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${ixx}" ixy="${ixy}" ixz="${ixz}" iyy="${iyy}" iyz="${iyz}" izz="${izz}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- solid box inertia about its centre (used for placeholders) -->
+  <xacro:macro name="box_inertial" params="m sx sy sz x:=0 y:=0 z:=0">
+    <inertial>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(sy*sy+sz*sz)/12.0}" ixy="0" ixz="0"
+               iyy="${m*(sx*sx+sz*sz)/12.0}" iyz="0" izz="${m*(sx*sx+sy*sy)/12.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="box_collision" params="size xyz:='0 0 0'">
+    <collision>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
+
+  <xacro:macro name="box_visual" params="material size xyz:='0 0 0' rpy:='0 0 0'">
+    <visual>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="cylinder_visual" params="material radius length xyz:='0 0 0' rpy:='0 0 0'">
+    <visual>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- Helper macro for 8 perimeter rim clamps + open brushed-aluminum drum ring (CIRC 2025 wheel signature) -->
+  <xacro:macro name="wheel_rim_clamp" params="cy ang">
+    <visual>
+      <origin xyz="${0.130 * cos(ang)} ${cy + 0.064} ${0.130 * sin(ang)}" rpy="0 ${-ang} 0"/>
+      <geometry><box size="0.015 0.015 0.024"/></geometry>
+      <material name="arm_red"/>
+    </visual>
+    <visual>
+      <origin xyz="${0.130 * cos(ang)} ${cy - 0.064} ${0.130 * sin(ang)}" rpy="0 ${-ang} 0"/>
+      <geometry><box size="0.015 0.015 0.024"/></geometry>
+      <material name="arm_red"/>
+    </visual>
+    <visual>
+      <origin xyz="${0.114 * cos(ang)} ${cy} ${0.114 * sin(ang)}" rpy="0 ${-ang} 0"/>
+      <geometry><box size="0.010 0.114 0.092"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- one corner module: steering knuckle (revolute z) + wheel (continuous y) -->
+  <xacro:macro name="corner" params="p rocker sx sy sz wx wy wz cy *steer_inertial *wheel_inertial">
+    <link name="${p}_steer_link">
+      <xacro:insert_block name="steer_inertial"/>
+      <xacro:box_visual material="alu" size="0.08 0.09 0.18" xyz="0 0 -0.07"/>
+      <!-- Curved black wheel-hub motor lead cable arch along steering fork (CIRC 2025 real-rover detail) -->
+      <visual>
+        <origin xyz="0.045 ${wy * 0.5} -0.055" rpy="0 0.55 0"/>
+        <geometry><cylinder radius="0.006" length="0.085"/></geometry>
+        <material name="sensor_black"/>
+      </visual>
+      <visual>
+        <origin xyz="0.062 ${wy * 0.5} -0.125" rpy="0 -0.25 0"/>
+        <geometry><cylinder radius="0.006" length="0.090"/></geometry>
+        <material name="sensor_black"/>
+      </visual>
+      <visual>
+        <origin xyz="0.032 ${wy * 0.65} -0.175" rpy="0 -1.05 0"/>
+        <geometry><cylinder radius="0.006" length="0.075"/></geometry>
+        <material name="sensor_black"/>
+      </visual>
+    </link>
+    <joint name="${p}_steer_joint" type="revolute">
+      <origin xyz="${sx} ${sy} ${sz}" rpy="0 0 0"/>
+      <parent link="${rocker}"/>
+      <child link="${p}_steer_link"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-pi/2}" upper="${pi/2}" effort="40.0" velocity="3.0"/>
+      <dynamics damping="0.5" friction="0.0"/>
+    </joint>
+    <link name="${p}_wheel_link">
+      <xacro:insert_block name="wheel_inertial"/>
+      <xacro:cylinder_visual material="tire_black" radius="${wheel_radius}" length="${wheel_width}" xyz="0 ${cy} 0" rpy="${pi/2} 0 0"/>
+      <!-- Brushed-aluminum center hub + open aluminum inner rim drum + 8 iconic red outer-rim tread clamps per edge -->
+      <visual>
+        <origin xyz="0 ${cy} 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="0.038" length="0.088"/></geometry>
+        <material name="alu"/>
+      </visual>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="0.0"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${pi/4}"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${pi/2}"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${3*pi/4}"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${pi}"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${5*pi/4}"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${3*pi/2}"/>
+      <xacro:wheel_rim_clamp cy="${cy}" ang="${7*pi/4}"/>
+      <collision>
+        <!-- cylinder axis along the axle (y); cy = mesh centre offset along the axle -->
+        <origin xyz="0 ${cy} 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+    </link>
+    <joint name="${p}_wheel_joint" type="continuous">
+      <origin xyz="${wx} ${wy} ${wz}" rpy="0 0 0"/>
+      <parent link="${p}_steer_link"/>
+      <child link="${p}_wheel_link"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="60.0" velocity="40.0"/>
+      <dynamics damping="0.05" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- fixed sensor body + its ROS optical frame (z forward, x right, y down) -->
+  <xacro:macro name="optical_frame" params="parent name">
+    <link name="${name}">
+      <xacro:box_inertial m="0.001" sx="0.01" sy="0.01" sz="0.01"/>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="webcam" params="n parent x y z roll:=0 pitch:=0 yaw:=0">
+    <!-- Logitech C920-like webcam, PLACEHOLDER mount -->
+    <link name="webcam_${n}_link">
+      <xacro:box_inertial m="0.16" sx="0.03" sy="0.09" sz="0.03"/>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><box size="0.03 0.09 0.03"/></geometry>
+        <material name="sensor_black"/>
+      </visual>
+    </link>
+    <joint name="webcam_${n}_joint" type="fixed">
+      <origin xyz="${x} ${y} ${z}" rpy="${roll} ${pitch} ${yaw}"/>
+      <parent link="${parent}"/>
+      <child link="webcam_${n}_link"/>
+    </joint>
+    <xacro:optical_frame parent="webcam_${n}_link" name="webcam_${n}_optical_frame"/>
+  </xacro:macro>
+
+  <!-- ===================== chassis ===================== -->
+  <link name="base_link">
+    <xacro:inertial m="24.299" x="7.8473E-07" y="4.9645E-08" z="-0.082117"
+                    ixx="0.56346" ixy="0" ixz="-1.6888E-09" iyy="0.6254" iyz="1.0148E-07" izz="1.0856"/>
+    <xacro:box_visual material="chassis_grey" size="0.96 0.62 0.18" xyz="0 0 -0.09"/>
+    <!-- Electronics box lid and aluminum grab handles -->
+    <visual>
+      <origin xyz="0 0 0.010" rpy="0 0 0"/>
+      <geometry><box size="0.548 0.522 0.020"/></geometry>
+      <material name="lid_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0.02 0.145 0.058" rpy="0 0 0"/>
+      <geometry><box size="0.19 0.024 0.020"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="0.02 -0.145 0.058" rpy="0 0 0"/>
+      <geometry><box size="0.19 0.024 0.020"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="0.105 0.145 0.036" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.024 0.036"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.065 0.145 0.036" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.024 0.036"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="0.105 -0.145 0.036" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.024 0.036"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.065 -0.145 0.036" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.024 0.036"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <!-- Red E-stop mushroom button (front-left) + status switch (front-right) -->
+    <visual>
+      <origin xyz="0.215 0.205 0.028" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.014" length="0.018"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="0.215 0.205 0.044" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.022" length="0.016"/></geometry>
+      <material name="arm_red"/>
+    </visual>
+    <visual>
+      <origin xyz="0.215 -0.205 0.032" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.016" length="0.022"/></geometry>
+      <material name="latch_blue"/>
+    </visual>
+    <!-- Side cable-grommet details on the electronics enclosure -->
+    <visual>
+      <origin xyz="0.10 0.256 -0.095" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.022" length="0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.06 0.256 -0.095" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.022" length="0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="0.10 -0.256 -0.095" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.022" length="0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.06 -0.256 -0.095" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.022" length="0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <!-- Rear battery enclosure + dark lid + 3 matte dark cooling fan grilles + brushed nameplate + blue latch (CIRC 2025) -->
+    <visual>
+      <origin xyz="-0.38 0 -0.105" rpy="0 0 0"/>
+      <geometry><box size="0.22 0.45 0.17"/></geometry>
+      <material name="lid_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.38 0 -0.012" rpy="0 0 0"/>
+      <geometry><box size="0.232 0.464 0.016"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.493 0 -0.032" rpy="0 0 0"/>
+      <geometry><box size="0.004 0.11 0.016"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.492 -0.135 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.056" length="0.012"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.492 0.0 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.056" length="0.012"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.492 0.135 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.056" length="0.012"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.497 -0.135 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.046" length="0.012"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.497 0.0 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.046" length="0.012"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.497 0.135 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.046" length="0.012"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.503 -0.135 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.016" length="0.006"/></geometry>
+      <material name="rocker_carbon"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.503 0.0 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.016" length="0.006"/></geometry>
+      <material name="rocker_carbon"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.503 0.135 -0.108" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.016" length="0.006"/></geometry>
+      <material name="rocker_carbon"/>
+    </visual>
+    <!-- Rear metallic anodized draw-latch + silver bail loop + left-corner McGill accent strips -->
+    <visual>
+      <origin xyz="-0.496 0.0 -0.172" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.036 0.048"/></geometry>
+      <material name="latch_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.506 0.0 -0.148" rpy="0 0 0"/>
+      <geometry><box size="0.008 0.042 0.010"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.493 0.212 -0.105" rpy="0 0 0"/>
+      <geometry><box size="0.004 0.022 0.145"/></geometry>
+      <material name="latch_blue"/>
+    </visual>
+    <!-- Front machined aluminum arm turntable housing + recessed silver inner hub + side vertical yaw drive motor -->
+    <visual>
+      <origin xyz="${arm_x} ${arm_y} -0.115" rpy="0 0 0"/>
+      <geometry><box size="0.19 0.21 0.15"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="${arm_x + 0.095} 0 -0.115" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.046" length="0.006"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="${arm_x + 0.098} 0 -0.115" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.026" length="0.006"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="${arm_x - 0.02} -0.132 -0.125" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.036" length="0.125"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <!-- Central black anodized 80/20 aluminum mast aft of handles (x=-0.14) with bolted flange & zip-tied harness -->
+    <visual>
+      <origin xyz="${mast_x} 0 0.026" rpy="0 0 0"/>
+      <geometry><box size="0.10 0.10 0.014"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x} 0 0.390" rpy="0 0 0"/>
+      <geometry><box size="0.038 0.038 0.72"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <!-- Ubiquiti RF radio unit & realistic zip-tied braided mast cable harness (CIRC 2025 detail) -->
+    <visual>
+      <origin xyz="${mast_x + 0.032} 0.028 0.50" rpy="0 0 0"/>
+      <geometry><box size="0.032 0.055 0.13"/></geometry>
+      <material name="gps_white"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x - 0.024} 0.010 0.35" rpy="0.03 0 0"/>
+      <geometry><cylinder radius="0.008" length="0.62"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x - 0.026} -0.006 0.22" rpy="0.16 0.08 0"/>
+      <geometry><cylinder radius="0.0045" length="0.28"/></geometry>
+      <material name="arm_red"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x - 0.022} 0.008 0.44" rpy="-0.14 0.06 0"/>
+      <geometry><cylinder radius="0.0045" length="0.26"/></geometry>
+      <material name="arm_red"/>
+    </visual>
+    <!-- Black cable-tie collar bands clamping harness cleanly to the 80/20 mast -->
+    <visual>
+      <origin xyz="${mast_x - 0.006} 0 0.14" rpy="0 0 0"/>
+      <geometry><box size="0.058 0.044 0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x - 0.006} 0 0.30" rpy="0 0 0"/>
+      <geometry><box size="0.058 0.044 0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x - 0.006} 0 0.46" rpy="0 0 0"/>
+      <geometry><box size="0.058 0.044 0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x - 0.006} 0 0.61" rpy="0 0 0"/>
+      <geometry><box size="0.058 0.044 0.008"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <!-- Tall white vertical RF/LoRa omni antenna rising from mast apex (CIRC 2025) -->
+    <visual>
+      <origin xyz="${mast_x} 0.036 0.93" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.010" length="0.36"/></geometry>
+      <material name="gps_white"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x} 0.020 0.755" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.045 0.024"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <!-- Horizontal GNSS T-bar on mast top (holds primary & aux GNSS pucks, 0.44 m baseline) -->
+    <visual>
+      <origin xyz="${gps_x + gps_baseline/2} 0 ${gps_z - 0.022}" rpy="0 0 0"/>
+      <geometry><box size="${gps_baseline + 0.04} 0.026 0.024"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <!-- High forward camera boom extending from aft mast at z=0.675 with generous clearance above stowed arm elbow -->
+    <visual>
+      <origin xyz="${(mast_x + cam_x)/2} 0 0.675" rpy="0 0 0"/>
+      <geometry><box size="${cam_x - mast_x + 0.02} 0.026 0.024"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="${mast_x + 0.045} 0 0.635" rpy="0 -0.785 0"/>
+      <geometry><box size="0.09 0.020 0.016"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="${cam_x - 0.012} 0.048 0.660" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.22 0.022"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <!-- Rear webcam mounting bracket clamped to central mast -->
+    <visual>
+      <origin xyz="${mast_x - 0.075} 0 0.34" rpy="0 0 0"/>
+      <geometry><box size="0.15 0.022 0.022"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.09" rpy="0 0 0"/>
+      <geometry><box size="0.96 0.62 0.18"/></geometry>
+    </collision>
+  </link>
+
+  <!-- ===================== rocker-bogie (rockers + differential) ===================== -->
+  <link name="left_rocker_link">
+    <xacro:inertial m="1.3505" x="5.9163E-05" y="0.02934" z="-0.076338"
+                    ixx="0.0011156" ixy="-5.6612E-06" ixz="-1.3119E-07" iyy="0.0037086" iyz="-8.9909E-07" izz="0.0028749"/>
+    <xacro:box_visual material="rocker_carbon" size="0.90 0.12 0.16" xyz="0 0 -0.04"/>
+  </link>
+  <joint name="left_rocker_joint" type="revolute">
+    <origin xyz="0 0.32685 -0.08905" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="left_rocker_link"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8" upper="0.8" effort="200.0" velocity="5.0"/>
+    <dynamics damping="1.0" friction="0.0"/>
+  </joint>
+
+  <link name="right_rocker_link">
+    <xacro:inertial m="1.3505" x="-5.9164E-05" y="-0.02934" z="-0.076338"
+                    ixx="0.0011156" ixy="-5.6612E-06" ixz="1.3119E-07" iyy="0.0037086" iyz="8.9909E-07" izz="0.0028749"/>
+    <xacro:box_visual material="rocker_carbon" size="0.90 0.12 0.16" xyz="0 0 -0.04"/>
+  </link>
+  <joint name="right_rocker_joint" type="revolute">
+    <origin xyz="0 -0.32685 -0.08905" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="right_rocker_link"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8" upper="0.8" effort="200.0" velocity="5.0"/>
+    <dynamics damping="1.0" friction="0.0"/>
+  </joint>
+
+  <!--
+    Differential bar under the rear of the chassis. Closed loop with the rockers through the two
+    rods; URDF cannot express the loop, so the sim enforces it (see docs/ROS_SIDE.md):
+      right_rocker = -left_rocker,  diff = asin((0.114 / 0.328) * sin(left_rocker))
+  -->
+  <link name="diff_link">
+    <!-- export had mass 0; PLACEHOLDER 0.3 kg bar, 0.674 m long along y -->
+    <xacro:box_inertial m="0.3" sx="0.042" sy="0.674" sz="0.0255"/>
+    <xacro:box_visual material="alu" size="0.05 0.58 0.04"/>
+  </link>
+  <joint name="diff_joint" type="revolute">
+    <origin xyz="-0.18 0 -0.19573" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="diff_link"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.5" upper="0.5" effort="200.0" velocity="5.0"/>
+    <dynamics damping="0.5" friction="0.0"/>
+  </joint>
+
+  <!--
+    Differential rods. Their frames are aligned with diff_link.
+    Axis z: the rod yaws relative to the bar to stay parallel to x as the bar turns.
+  -->
+  <link name="left_diff_rod_link">
+    <xacro:inertial m="0.014477" x="0.090488" y="0" z="0"
+                    ixx="2.1423E-07" ixy="0" ixz="0" iyy="1.6343E-05" iyz="0" izz="1.6395E-05"/>
+    <xacro:box_visual material="alu" size="0.18 0.025 0.025" xyz="0.09 0 0"/>
+  </link>
+  <joint name="left_diff_rod_joint" type="continuous">
+    <origin xyz="0 0.328 -0.0076125" rpy="0 0 0"/>
+    <parent link="diff_link"/>
+    <child link="left_diff_rod_link"/>
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.01" friction="0.0"/>
+  </joint>
+
+  <link name="right_diff_rod_link">
+    <xacro:inertial m="0.014477" x="0.090488" y="0" z="0"
+                    ixx="2.1423E-07" ixy="0" ixz="0" iyy="1.6343E-05" iyz="0" izz="1.6395E-05"/>
+    <xacro:box_visual material="alu" size="0.18 0.025 0.025" xyz="0.09 0 0"/>
+  </link>
+  <joint name="right_diff_rod_joint" type="continuous">
+    <origin xyz="0 -0.328 -0.0076125" rpy="0 0 0"/>
+    <parent link="diff_link"/>
+    <child link="right_diff_rod_link"/>
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.01" friction="0.0"/>
+  </joint>
+
+  <!-- ===================== 4 corner modules (4WS) ===================== -->
+  <xacro:corner p="fl" rocker="left_rocker_link" sx="0.43884" sy="0.034402" sz="-0.19458"
+                wx="-1.8902E-05" wy="0.0025206" wz="-0.18461" cy="-0.0025">
+    <xacro:inertial m="0.27792" x="0.0004206" y="-0.056086" z="-0.12512"
+                    ixx="0.00064503" ixy="1.3493E-06" ixz="-1.242E-07" iyy="0.00046511" iyz="1.6562E-05" izz="0.0002491"/>
+    <xacro:inertial m="0.72594" x="1.2631E-05" y="-0.0025642" z="-1.0157E-06"
+                    ixx="0.0065704" ixy="-2.1196E-05" ixz="-3.0911E-08" iyy="0.010991" iyz="2.3963E-08" izz="0.0065702"/>
+  </xacro:corner>
+  <xacro:corner p="bl" rocker="left_rocker_link" sx="-0.43884" sy="0.034402" sz="-0.19458"
+                wx="0" wy="0.0025693" wz="-0.18441" cy="-0.0025">
+    <xacro:inertial m="0.27792" x="0.00019522" y="-0.056053" z="-0.12493"
+                    ixx="0.00064503" ixy="6.2829E-07" ixz="-5.9388E-08" iyy="0.00046509" iyz="1.6617E-05" izz="0.00024911"/>
+    <xacro:inertial m="0.72594" x="2.3645E-06" y="-0.0025642" z="-1.6204E-06"
+                    ixx="0.0065703" ixy="-3.4977E-06" ixz="-3.2314E-08" iyy="0.010991" iyz="1.0731E-06" izz="0.0065702"/>
+  </xacro:corner>
+  <xacro:corner p="fr" rocker="right_rocker_link" sx="0.43884" sy="-0.034402" sz="-0.19458"
+                wx="-5.3503E-05" wy="-0.0025688" wz="-0.18441" cy="0.0025">
+    <xacro:inertial m="0.27792" x="0.00121" y="0.05604" z="-0.12493"
+                    ixx="0.00064495" ixy="-3.879E-06" ixz="-3.5444E-07" iyy="0.00046517" iyz="-1.6613E-05" izz="0.00024911"/>
+    <xacro:inertial m="0.72594" x="6.1755E-05" y="0.0025635" z="-1.3639E-06"
+                    ixx="0.0065729" ixy="0.00010721" ixz="-7.6325E-08" iyy="0.010988" iyz="-1.3968E-06" izz="0.0065702"/>
+  </xacro:corner>
+  <xacro:corner p="br" rocker="right_rocker_link" sx="-0.43884" sy="-0.034402" sz="-0.19458"
+                wx="-0.00017714" wy="-0.0025144" wz="-0.18461" cy="0.0025">
+    <xacro:inertial m="0.27792" x="0.0039416" y="0.055949" z="-0.12512"
+                    ixx="0.00064415" ixy="-1.2614E-05" ixz="-1.164E-06" iyy="0.00046598" iyz="-1.6522E-05" izz="0.0002491"/>
+    <xacro:inertial m="0.72594" x="0.00018681" y="0.0025574" z="1.7898E-06"
+                    ixx="0.0065938" ixy="0.00032168" ixz="3.7402E-07" iyy="0.010967" iyz="4.6781E-06" izz="0.0065702"/>
+  </xacro:corner>
+
+  <!-- ===================== sensors (PLACEHOLDER mounts) ===================== -->
+  <!-- IMU at the base_link origin, axes aligned with base_link -->
+  <link name="imu_link">
+    <xacro:box_inertial m="0.02" sx="0.03" sy="0.03" sz="0.01"/>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+  </joint>
+
+  <!-- GNSS primary antenna (phase centre) on the rear mast -->
+  <link name="gps_link">
+    <xacro:box_inertial m="0.10" sx="0.06" sy="0.06" sz="0.02"/>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.02"/></geometry>
+      <material name="gps_white"/>
+    </visual>
+  </link>
+  <joint name="gps_joint" type="fixed">
+    <origin xyz="${gps_x} 0 ${gps_z}" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="gps_link"/>
+  </joint>
+
+  <!-- GNSS secondary antenna for dual-antenna heading (only used when gnss.heading = dual_antenna) -->
+  <link name="gps_aux_link">
+    <xacro:box_inertial m="0.10" sx="0.06" sy="0.06" sz="0.02"/>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.02"/></geometry>
+      <material name="gps_white"/>
+    </visual>
+  </link>
+  <joint name="gps_aux_joint" type="fixed">
+    <origin xyz="${gps_x + gps_baseline} 0 ${gps_z}" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="gps_aux_link"/>
+  </joint>
+
+  <!-- Intel RealSense D455 on the forward camera boom. Silver aluminum shell + dark glass front strip. -->
+  <link name="camera_link">
+    <xacro:box_inertial m="0.39" sx="0.029" sy="0.124" sz="0.026"/>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.026 0.124 0.028"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="0.012 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.114 0.020"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <origin xyz="${cam_x} ${cam_y} ${cam_z}" rpy="0 ${cam_pitch} 0"/>
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+  </joint>
+  <!-- colour and depth share one origin in the sim (aligned depth is rendered from the colour pose) -->
+  <xacro:optical_frame parent="camera_link" name="camera_color_optical_frame"/>
+  <xacro:optical_frame parent="camera_link" name="camera_depth_optical_frame"/>
+
+  <!-- webcams: 0 = front (clamped to front boom crossbar), 1 = arm wrist, 2 = rear (clamped to central mast bracket) -->
+  <xacro:webcam n="0" parent="base_link" x="${cam_x}" y="0.115" z="${cam_z}" pitch="${10.0 * pi / 180.0}"/>
+  <xacro:webcam n="1" parent="arm_link_5" x="0.03" y="0" z="0.045" pitch="${10.0 * pi / 180.0}"/>
+  <xacro:webcam n="2" parent="base_link" x="${mast_x - 0.15}" y="0" z="0.34" pitch="${10.0 * pi / 180.0}" yaw="${pi}"/>
+
+  <!-- ===================== articulated arm proxy ===================== -->
+  <!-- arm_link_0 = centre of the arm's bottom plate on the front riser pedestal. -->
+  <joint name="arm_mount_joint" type="fixed">
+    <origin xyz="${arm_x} ${arm_y} ${arm_z}" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="arm_link_0"/>
+  </joint>
+
+  <!-- Placeholder arm masses and inertias for the articulated proxy links -->
+  <link name="arm_link_0">
+    <xacro:box_inertial m="0.5" sx="0.2" sy="0.2" sz="0.0104" z="-0.0049"/>
+    <xacro:cylinder_visual material="alu" radius="0.09" length="0.02" xyz="0 0 -0.005"/>
+  </link>
+  <joint name="arm_waist_joint" type="revolute">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <parent link="arm_link_0"/>
+    <child link="arm_link_1"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10.0" velocity="2.61799" lower="-3.141592" upper="3.141592"/>
+    <dynamics damping="0.5"/>
+  </joint>
+
+  <link name="arm_link_1">
+    <xacro:box_inertial m="0.8" sx="0.115" sy="0.127" sz="0.115" z="0.0575"/>
+    <xacro:box_visual material="arm_red" size="0.13 0.13 0.13" xyz="0 0 0.05"/>
+    <xacro:box_collision size="0.13 0.13 0.13" xyz="0 0 0.05"/>
+    <!-- Approximate shoulder gearbox detail -->
+    <visual>
+      <origin xyz="0 0.068 0.0575" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.044" length="0.052"/></geometry>
+      <material name="arm_red"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.096 0.0575" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.030" length="0.012"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <joint name="arm_shoulder_joint" type="revolute">
+    <origin xyz="0 0 0.0575" rpy="0 0 0"/>
+    <parent link="arm_link_1"/>
+    <child link="arm_link_2"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="10.0" velocity="2.61799" lower="-1.570796327" upper="1.570796327"/>
+    <dynamics damping="0.5"/>
+  </joint>
+
+  <link name="arm_link_2">
+    <xacro:box_inertial m="1.2" sx="0.1329" sy="0.081" sz="0.56" x="-0.0265" z="0.24"/>
+    <xacro:box_visual material="alu" size="0.10 0.08 0.44" xyz="-0.02 0 0.22"/>
+    <xacro:box_collision size="0.10 0.08 0.44" xyz="-0.02 0 0.22"/>
+  </link>
+  <joint name="arm_elbow_joint" type="revolute">
+    <origin xyz="0 0 0.5" rpy="0 0 0"/>
+    <parent link="arm_link_2"/>
+    <child link="arm_link_3"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="10.0" velocity="2.61799" lower="-1.570796327" upper="1.570796327"/>
+    <dynamics damping="0.5"/>
+  </joint>
+
+  <link name="arm_link_3">
+    <xacro:box_inertial m="0.9" sx="0.4773" sy="0.0445" sz="0.0946" x="0.1764" z="0.0273"/>
+    <xacro:box_visual material="alu" size="0.34 0.045 0.075" xyz="0.16 0 0.03"/>
+    <xacro:box_collision size="0.34 0.045 0.075" xyz="0.16 0 0.03"/>
+    <!-- Approximate elbow motor and forearm actuator detail -->
+    <visual>
+      <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.036" length="0.072"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.040 0" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.024" length="0.010"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="0.20 0 0.044" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.011" length="0.34"/></geometry>
+      <material name="mast_black"/>
+    </visual>
+  </link>
+  <joint name="arm_wrist_pitch_joint" type="revolute">
+    <origin xyz="0.4 0 0" rpy="0 0 0"/>
+    <parent link="arm_link_3"/>
+    <child link="arm_link_4"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="10.0" velocity="2.61799" lower="-1.570796327" upper="1.570796327"/>
+    <dynamics damping="0.5"/>
+  </joint>
+
+  <link name="arm_link_4">
+    <xacro:box_inertial m="0.25" sx="0.054" sy="0.0762" sz="0.079" x="-0.0048" z="0.0141"/>
+    <xacro:box_visual material="arm_red" size="0.08 0.07 0.07" xyz="-0.005 0 0.01"/>
+    <xacro:box_collision size="0.08 0.07 0.07" xyz="-0.005 0 0.01"/>
+  </link>
+  <joint name="arm_wrist_roll_joint" type="revolute">
+    <origin xyz="0.034 0 0" rpy="0 0 0"/>
+    <parent link="arm_link_4"/>
+    <child link="arm_link_5"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="10.0" velocity="2.61799" lower="-3.141592" upper="3.141592"/>
+    <dynamics damping="0.5"/>
+  </joint>
+
+  <link name="arm_link_5">
+    <xacro:box_inertial m="0.35" sx="0.1196" sy="0.1841" sz="0.0734" x="0.0478" y="0.0226"/>
+    <xacro:box_visual material="alu" size="0.14 0.14 0.07" xyz="0.04 0 0"/>
+    <xacro:box_collision size="0.14 0.14 0.07" xyz="0.04 0 0"/>
+  </link>
+  <!-- Parallel gripper: two jaws slide straight toward each other along the wrist's y axis (not hinged).
+       Joint value = how far each jaw is open from closed (m): 0 = jaw tips touch, upper = fully open.
+       PLACEHOLDER stroke: 45 mm per jaw (90 mm max opening) until the real gripper is measured.
+       Both joint axes are -x in the jaw frame, which is outward (away from the other jaw) for both jaws. -->
+  <joint name="arm_gripper_joint" type="prismatic">
+    <origin xyz="0.050 -0.0264 -0.01" rpy="0 0 1.570796327"/>
+    <parent link="arm_link_5"/>
+    <child link="arm_link_6"/>
+    <axis xyz="-1 0 0"/>
+    <limit effort="60.0" velocity="0.05" lower="0.0" upper="0.045"/>
+    <dynamics damping="5.0"/>
+  </joint>
+  <joint name="arm_gripper_mirror_joint" type="prismatic">
+    <origin xyz="0.050 0.0264 -0.01" rpy="0 3.141592 1.570796327"/>
+    <parent link="arm_link_5"/>
+    <child link="arm_link_7"/>
+    <axis xyz="-1 0 0"/>
+    <limit effort="60.0" velocity="0.05" lower="0.0" upper="0.045"/>
+    <mimic joint="arm_gripper_joint" multiplier="1.0" offset="0.0"/>
+    <dynamics damping="5.0"/>
+  </joint>
+
+  <link name="arm_link_6">
+    <xacro:box_inertial m="0.05" sx="0.0672" sy="0.1595" sz="0.03" x="-0.0072" y="-0.0799" z="0.0012"/>
+    <xacro:box_visual material="alu" size="0.11 0.035 0.03" xyz="-0.01 -0.06 0"/>
+    <xacro:box_collision size="0.11 0.035 0.03" xyz="-0.01 -0.06 0"/>
+  </link>
+  <link name="arm_link_7">
+    <xacro:box_inertial m="0.05" sx="0.0672" sy="0.1595" sz="0.03" x="-0.0072" y="-0.0799" z="0.0012"/>
+    <xacro:box_visual material="alu" size="0.11 0.035 0.03" xyz="-0.01 -0.06 0"/>
+    <xacro:box_collision size="0.11 0.035 0.03" xyz="-0.01 -0.06 0"/>
+  </link>
+
+</robot>

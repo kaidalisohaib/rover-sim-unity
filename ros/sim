@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Rover sim, ROS side: one entry point for students.
+#
+#   ros/sim build            build the Docker image and the ROS workspace
+#   ros/sim up [args]        start ROS bridge + bringup + MQTT (args go to sim.launch.py,
+#                            e.g. ros/sim up localization:=ground_truth); --team-drive also runs
+#                            the team's drive_control_MQTT.py against fake_esc
+#   ros/sim down             stop everything
+#   ros/sim shell            open a shell in the running ROS container (ROS already sourced)
+#   ros/sim check [--drive]  smoke test the topics coming from Unity (needs Unity running)
+#   ros/sim logs [service]   follow logs (ros, mqtt, team-drive)
+#   ros/sim teleop           drive with the keyboard (teleop_twist_keyboard on /cmd_vel)
+#   ros/sim test             run the unit tests (colcon test)
+#   ros/sim urdf             regenerate urdf/rover.urdf from rover.urdf.xacro
+#   ros/sim status           show containers and the ports the sim needs
+set -euo pipefail
+# Note: written for bash 3.2 too (macOS /bin/bash): empty arrays are expanded as ${a[@]+"${a[@]}"}.
+
+ROS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SIM_REPO="$(cd "${ROS_DIR}/.." && pwd)"
+ENV_FILE="${ROS_DIR}/.env"
+
+red()   { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+info()  { printf '\033[36m[sim]\033[0m %s\n' "$*"; }
+
+die() { red "ERROR: $*"; exit 1; }
+
+command -v docker >/dev/null 2>&1 || die "docker is not installed. Install Docker Engine (Linux) or Docker Desktop (macOS/Windows)."
+docker info >/dev/null 2>&1 || die "cannot talk to the Docker daemon. Is Docker (Desktop) running? On Linux, is your user in the 'docker' group?"
+docker compose version >/dev/null 2>&1 || die "'docker compose' (v2) is missing. Update Docker or install the compose plugin."
+
+# Load ros/.env into this shell too (for SIM_NET and optional team-drive configuration).
+if [ -f "${ENV_FILE}" ]; then
+  set -a; # shellcheck disable=SC1090
+  source "${ENV_FILE}"; set +a
+fi
+
+# The simulator owns its Docker setup. rover-2025 is optional and only needed for --team-drive.
+DOCKER_DIR="${SIM_REPO}/ros/docker"
+if [ -z "${ROVER_2025_DIR:-}" ] && [ -f "${SIM_REPO}/../rover-2025/drive/scripts/drive_control_MQTT.py" ]; then
+  ROVER_2025_DIR="$(cd "${SIM_REPO}/../rover-2025" && pwd)"
+fi
+[ -f "${DOCKER_DIR}/compose.yaml" ] || die "${DOCKER_DIR}/compose.yaml not found"
+if [ -n "${ROVER_2025_DIR:-}" ]; then export ROVER_2025_DIR; fi
+export ROVER_SIM_UNITY_DIR="${SIM_REPO}"
+
+# Network mode: Linux Docker Engine -> host networking; Docker Desktop (Mac/Windows/WSL) -> published ports.
+if [ -z "${SIM_NET:-}" ]; then
+  if [ "$(uname -s)" = "Linux" ] && ! docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -qi "docker desktop"; then
+    SIM_NET=linux
+  else
+    SIM_NET=desktop
+  fi
+fi
+case "${SIM_NET}" in
+  linux|desktop) ;;
+  *) die "SIM_NET must be 'linux' or 'desktop' (got '${SIM_NET}')" ;;
+esac
+
+COMPOSE=(docker compose -f "${DOCKER_DIR}/compose.yaml" -f "${DOCKER_DIR}/compose.${SIM_NET}.yaml")
+if [ -f "${ENV_FILE}" ]; then COMPOSE+=(--env-file "${ENV_FILE}"); fi
+
+running() { [ -n "$("${COMPOSE[@]}" ps -q ros 2>/dev/null)" ] && [ "$(docker inspect -f '{{.State.Running}}' rover-sim-ros 2>/dev/null)" = "true" ]; }
+need_running() { running || die "the sim is not running. Start it first: ros/sim up"; }
+
+# true if something accepts TCP connections on localhost:$1 (bash built-in, works on macOS bash 3.2)
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# exec in the ros container with ROS + workspace sourced
+rexec() {
+  local tty=()
+  if [ -t 0 ] && [ -t 1 ]; then tty=(-it); else tty=(-T); fi
+  "${COMPOSE[@]}" exec ${tty[@]+"${tty[@]}"} ros sim-entrypoint "$@"
+}
+
+usage() {
+  cat <<'EOF'
+Rover sim, ROS side: one entry point for students.
+
+  ros/sim build            build the Docker image and the ROS workspace
+  ros/sim up [args]        start ROS bridge + bringup + MQTT (args go to sim.launch.py,
+                           e.g. ros/sim up localization:=ground_truth); --team-drive also runs
+                           the team's drive_control_MQTT.py against fake_esc
+  ros/sim down             stop everything
+  ros/sim shell            open a shell in the running ROS container (ROS already sourced)
+  ros/sim check [--drive]  smoke test the topics coming from Unity (needs Unity running)
+  ros/sim logs [service]   follow logs (ros, mqtt, team-drive)
+  ros/sim teleop           drive with the keyboard (teleop_twist_keyboard on /cmd_vel)
+  ros/sim test             run the unit tests (colcon test)
+  ros/sim urdf             regenerate urdf/rover.urdf from rover.urdf.xacro
+  ros/sim status           show containers and the ports the sim needs
+EOF
+}
+
+cmd="${1:-help}"; shift || true
+case "${cmd}" in
+  build)
+    info "building image (network mode: ${SIM_NET}) ..."
+    "${COMPOSE[@]}" build "$@" ros
+    info "building the ROS workspace ..."
+    "${COMPOSE[@]}" run --rm --no-deps -T ros sim-entrypoint bash -c \
+      "colcon build --symlink-install --event-handlers console_cohesion+" \
+      || die "colcon build failed (see the output above)."
+    green "build OK. Next: ros/sim up"
+    ;;
+
+  up)
+    profile=()
+    launch_args=()
+    for a in "$@"; do
+      case "$a" in
+        --team-drive) profile=(--profile team-drive) ;;
+        *:=*) launch_args+=("$a") ;;
+        *) die "unknown argument '$a' (launch args look like name:=value)" ;;
+      esac
+    done
+    if [ ${#profile[@]} -gt 0 ]; then
+      [ -n "${ROVER_2025_DIR:-}" ] || die "--team-drive needs ROVER_2025_DIR=/path/to/rover-2025 (env or ros/.env)"
+      [ -f "${ROVER_2025_DIR}/drive/scripts/drive_control_MQTT.py" ] \
+        || die "${ROVER_2025_DIR}/drive/scripts/drive_control_MQTT.py not found. Is ROVER_2025_DIR right?"
+      export ROVER_2025_DIR
+    fi
+    if [ ${#launch_args[@]} -gt 0 ]; then export SIM_LAUNCH_ARGS="${launch_args[*]}"; fi
+    fox_port=8765; ep_port=10000
+    for a in ${launch_args[@]+"${launch_args[@]}"}; do
+      case "$a" in foxglove_port:=*) fox_port="${a#*:=}" ;; endpoint_port:=*) ep_port="${a#*:=}" ;; esac
+    done
+    if [ "${SIM_NET}" = desktop ] && { [ "${fox_port}" != 8765 ] || [ "${ep_port}" != 10000 ]; }; then
+      die "on Docker Desktop the published ports are fixed (10000, 8765). Edit ros/docker/compose.desktop.yaml to change them."
+    fi
+    if ! running; then
+      # Pre-flight: these ports must be free (another sim, a host mosquitto, another foxglove ...)
+      busy=""
+      for p in "${ep_port}:ROS-TCP-Endpoint (try endpoint_port:=10001 and set the same port in Unity)" \
+               "${fox_port}:foxglove_bridge (try: ros/sim up foxglove_port:=8766)" \
+               "1883:MQTT (a mosquitto on the host? Linux: sudo systemctl stop mosquitto)"; do
+        if port_in_use "${p%%:*}"; then busy="${busy}\n  port ${p%%:*} is already in use -> ${p#*:}"; fi
+      done
+      [ -z "${busy}" ] || die "$(printf "cannot start, ports busy:${busy}\n  See what holds a port: sudo ss -ltnp | grep <port>   (macOS: lsof -i :<port>)")"
+    fi
+    "${COMPOSE[@]}" ${profile[@]+"${profile[@]}"} up -d
+    info "waiting for the ROS-TCP-Endpoint on port ${ep_port} ..."
+    ok=0
+    for _ in $(seq 1 60); do
+      if "${COMPOSE[@]}" exec -T ros bash -c "ss -ltn | grep -q ':${ep_port} '" 2>/dev/null; then ok=1; break; fi
+      if [ "$(docker inspect -f '{{.State.Running}}' rover-sim-ros 2>/dev/null)" != "true" ]; then break; fi
+      sleep 1
+    done
+    if [ $ok = 1 ]; then
+      green "sim ROS side is up (${SIM_NET} networking)."
+      echo "  Unity ROS-TCP-Connector : 127.0.0.1:${ep_port}   (or this machine's IP)"
+      echo "  Foxglove                : ws://localhost:${fox_port}"
+      echo "  MQTT                    : localhost:1883"
+      echo "  Logs                    : ros/sim logs     Smoke test: ros/sim check"
+    else
+      red "the endpoint did not come up. Last log lines:"
+      "${COMPOSE[@]}" logs --tail 40 ros >&2 || true
+      exit 1
+    fi
+    ;;
+
+  down)
+    "${COMPOSE[@]}" --profile team-drive down "$@"
+    ;;
+
+  shell)
+    need_running
+    rexec bash "$@"
+    ;;
+
+  check)
+    need_running
+    rexec ros2 run rover_sim_tools sim_check "$@"
+    ;;
+
+  logs)
+    "${COMPOSE[@]}" --profile team-drive logs -f --tail 200 "$@"
+    ;;
+
+  teleop)
+    need_running
+    [ -t 0 ] || die "teleop needs an interactive terminal"
+    "${COMPOSE[@]}" exec -it ros sim-entrypoint ros2 run teleop_twist_keyboard teleop_twist_keyboard \
+      --ros-args -p use_sim_time:=true "$@"
+    ;;
+
+  test)
+    "${COMPOSE[@]}" run --rm --no-deps -T ros sim-entrypoint bash -c \
+      "colcon build --symlink-install --event-handlers console_cohesion- >/dev/null && \
+       colcon test --event-handlers console_direct+ --pytest-args -p no:cacheprovider && \
+       colcon test-result --verbose"
+    ;;
+
+  urdf)
+    "${COMPOSE[@]}" run --rm --no-deps -T --user "$(id -u):$(id -g)" ros sim-entrypoint bash -c \
+      "cd /ws/src/rover_sim_description/urdf && xacro rover.urdf.xacro -o rover.urdf && check_urdf rover.urdf | head -3"
+    green "regenerated ros/src/rover_sim_description/urdf/rover.urdf"
+    ;;
+
+  status)
+    "${COMPOSE[@]}" --profile team-drive ps
+    echo "network mode: ${SIM_NET}"
+    ;;
+
+  help|-h|--help) usage ;;
+  *) usage; die "unknown command '${cmd}'" ;;
+esac

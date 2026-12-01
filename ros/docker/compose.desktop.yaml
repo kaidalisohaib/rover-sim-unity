@@ -1,0 +1,24 @@
+# macOS / Windows (Docker Desktop): host networking is not reliable there, so ports are published.
+# Unity (native app on the host) connects to 127.0.0.1:10000. Foxglove: ws://localhost:8765.
+# RTP video is SENT from the container to the host (host.docker.internal:5000-5002); outgoing UDP
+# needs no published port, and publishing 5000-5002 would steal them from the receiver on the host.
+services:
+  ros:
+    ipc: shareable
+    ports:
+      - "10000:10000/tcp"   # ROS-TCP-Endpoint (Unity)
+      - "8765:8765/tcp"     # foxglove_bridge
+    environment:
+      CAMERA_RTP_HOST: ${CAMERA_RTP_HOST:-host.docker.internal}
+      MQTT_HOST: mqtt
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  mqtt:
+    ports:
+      - "1883:1883/tcp"     # mosquitto
+  team-drive:
+    # share the ros container's network + IPC so DDS and MQTT work exactly like on one machine
+    network_mode: "service:ros"
+    ipc: "service:ros"
+    environment:
+      MQTT_HOST: mqtt

@@ -1,0 +1,35 @@
+{
+  "name": "compound_demolition_2027",
+  "description": "CIRC 2027 Automated Demolition and Clearing on the real Drumheller compound lidar (1 m HRDEM). Judge commands: drive N m, rotate, face bearing, GNSS waypoints (3 m), ArUco #3 tower (1 m), read the 5-marker row, press a button, place the TNT bundle.",
+  "world": { "type": "terrain", "site": "compound", "lod": "full", "crop_m": 512, "surface": "dry_clay" },
+  "environment": { "preset": "midday", "date": "2027-08-07", "time": "11:00" },
+  "gnss": { "mode": "standalone", "heading": "none", "rate_hz": 10, "sky_mask": true, "publish_legacy": true, "base_station_linked": false, "dual_antenna_baseline_m": 1.0 },
+  "rover": { "spawn": { "e": 0, "n": 0, "bearing_deg": 35 } },
+  "objects": [
+    { "type": "aruco_tower", "name": "tower3", "id": 3, "e": 28, "n": 31, "facing_deg": 220, "marker_size_m": 0.2, "height_m": 1.0 },
+    { "type": "waypoint", "name": "wp_a", "e": -22, "n": 15, "radius_m": 3 },
+    { "type": "waypoint", "name": "wp_b", "e": 35, "n": -18, "radius_m": 3 },
+    { "type": "waypoint", "name": "wp_hill", "e": -60, "n": 85, "radius_m": 3 },
+    { "type": "marker_row", "name": "row", "ids": [7, 19, 33, 52, 88], "e": -14, "n": -20, "facing_deg": 20, "marker_size_m": 0.15, "height_m": 0.9 },
+    { "type": "button_panel", "name": "panel", "ids": [1, 2, 3, 4], "e": 12, "n": -6, "facing_deg": 270, "height_m": 0.9, "width_m": 0.9 },
+    { "type": "tnt", "name": "tnt", "e": 5, "n": 9 },
+    { "type": "waypoint", "name": "drop_zone", "e": 9, "n": 14, "radius_m": 0.5 },
+    { "type": "crate", "name": "debris1", "e": 18, "n": 20, "size_m": 0.4 },
+    { "type": "crate", "name": "debris2", "e": 19, "n": 22.5, "size_m": 0.3 },
+    { "type": "gate", "name": "gate1", "e": -8, "n": 8, "facing_deg": 300, "width_m": 2.0, "height_m": 1.2 }
+  ],
+  "scatter": { "rocks_per_ha": 350, "boulders_per_ha": 8, "shrubs_per_ha": 220, "area_m": 200, "clear_radius_m": 4, "seed": 7 },
+  "referee": { "distance_tol_frac": 0.1, "distance_tol_m": 0.25, "bearing_tol_deg": 5, "rotate_tol_deg": 5, "waypoint_radius_m": 3, "marker_radius_m": 1 },
+  "tasks": [
+    { "cmd": "drive_forward", "arg": 5 },
+    { "cmd": "rotate", "arg": -90 },
+    { "cmd": "face_bearing", "arg": 0, "note": "true north" },
+    { "cmd": "drive_to_waypoint", "target": "wp_a" },
+    { "cmd": "drive_to_waypoint", "target": "wp_b" },
+    { "cmd": "drive_to_marker", "arg": 3 },
+    { "cmd": "read_markers", "target": "row" },
+    { "cmd": "press_button", "arg": 2 },
+    { "cmd": "place_object", "note": "arg {\"object\":\"tnt\",\"zone\":\"drop_zone\"}" },
+    { "cmd": "drive_to_waypoint", "target": "wp_hill", "note": "up the slope, about 25 m climb" }
+  ]
+}

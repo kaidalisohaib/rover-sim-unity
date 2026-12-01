@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_drive_control</name>
+  <version>0.1.0</version>
+  <description>Drive controller for the 4-wheel, 4-steer rover: /cmd_vel to per-wheel speed and steering commands (skid or 4WS), and wheel odometry from the encoders. Hardware agnostic: it talks to the sim or to a hardware driver through /drive/wheel_cmd and /joint_states.</description>
+  <maintainer email="rover-sim@example.com">McGill Robotics rover sim</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,13 @@
+{
+  "name": "gps_denied",
+  "description": "Compound terrain with GNSS off: odometry, IMU and vision only. Find ArUco #3 from a known start.",
+  "world": { "type": "terrain", "site": "compound", "lod": "full", "crop_m": 512, "surface": "gravel" },
+  "environment": { "preset": "overcast" },
+  "gnss": { "mode": "off", "heading": "none", "rate_hz": 10, "sky_mask": true, "publish_legacy": false },
+  "rover": { "spawn": { "e": -5, "n": -5, "bearing_deg": 90 } },
+  "objects": [
+    { "type": "aruco_tower", "name": "tower3", "id": 3, "e": 30, "n": 12, "facing_deg": 250, "marker_size_m": 0.2 }
+  ],
+  "scatter": { "rocks_per_ha": 350, "boulders_per_ha": 8, "shrubs_per_ha": 220, "area_m": 160, "seed": 11 },
+  "tasks": [ { "cmd": "drive_to_marker", "arg": 3, "note": "tower is about 35 m east-north-east of the start" } ]
+}

@@ -1,0 +1,8 @@
+newmtl boulder_04
+Kd 1 1 1
+Ka 0 0 0
+Ks 0 0 0
+illum 1
+map_Kd namaqualand_boulder_04_albedo.jpg
+norm namaqualand_boulder_04_normal.jpg
+map_Bump namaqualand_boulder_04_normal.jpg

@@ -1,0 +1,8 @@
+newmtl moon_rock_05
+Kd 1 1 1
+Ka 0 0 0
+Ks 0 0 0
+illum 1
+map_Kd moon_rock_05_albedo.jpg
+norm moon_rock_05_normal.jpg
+map_Bump moon_rock_05_normal.jpg

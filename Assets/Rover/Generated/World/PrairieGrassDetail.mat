@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: PrairieGrassDetail
+  m_Shader: {fileID: 4800000, guid: ebe6690ccd1e47db89d981e9743128e8, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 921ff9f2346f64ea78ee5b682814185b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DryMap:
+        m_Texture: {fileID: 2800000, guid: 17b3b72e3c24e43fa960de04b60e4041, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cutoff: 0.35
+    - _DryAmount: 0.48
+    - _PatchScale: 0.045
+    - _RootDarken: 0.25
+    - _Translucency: 0.35
+    - _WindStrength: 0.05
+    m_Colors:
+    - _DryTint: {r: 1.22, g: 1.45, b: 1.32, a: 1}
+    - _GreenTint: {r: 0.67, g: 0.81, b: 0.45, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

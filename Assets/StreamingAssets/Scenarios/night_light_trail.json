@@ -1,0 +1,14 @@
+{
+  "name": "night_light_trail",
+  "description": "Night on the flat range: follow a red light trail with the rover headlights on. Tests cameras in low light.",
+  "world": { "type": "flat", "size_m": 2000, "surface": "dry_clay" },
+  "datum": { "lat": 51.4705, "lon": -112.7522, "alt": 672.635 },
+  "environment": { "preset": "night", "time": "23:15" },
+  "rover": { "spawn": { "e": 0, "n": -3, "bearing_deg": 0 } },
+  "objects": [
+    { "type": "light_trail", "name": "trail", "color": "red", "spacing_m": 2.0,
+      "points": [[0, 0], [0, 12], [8, 20], [20, 22], [26, 34], [18, 44]] },
+    { "type": "aruco_tower", "name": "tower3", "id": 3, "e": 16, "n": 47, "facing_deg": 200, "marker_size_m": 0.2 }
+  ],
+  "scatter": { "rocks_per_ha": 30, "boulders_per_ha": 1, "shrubs_per_ha": 30, "area_m": 100, "seed": 3 }
+}

@@ -1,0 +1,16 @@
+# Linux: everything on the host network. Unity connects to 127.0.0.1:10000 (or this machine's IP),
+# Foxglove to ws://localhost:8765, MQTT on localhost:1883, RTP goes to 127.0.0.1:5000-5002.
+services:
+  ros:
+    network_mode: host
+    ipc: host
+    environment:
+      CAMERA_RTP_HOST: ${CAMERA_RTP_HOST:-127.0.0.1}
+      MQTT_HOST: 127.0.0.1
+  mqtt:
+    network_mode: host
+  team-drive:
+    network_mode: host
+    ipc: host
+    environment:
+      MQTT_HOST: 127.0.0.1
